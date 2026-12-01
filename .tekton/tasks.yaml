@@ -192,3 +192,55 @@ spec:
         pylint service tests --max-line-length=127
 
         echo "All lint checks passed successfully."
+---
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: deploy
+  labels:
+    app.kubernetes.io/part-of: orders
+spec:
+  description: >-
+    Deploy the Orders service to the current OpenShift project and expose it
+    with a Route. PostgreSQL (k8s/postgres/) must already be deployed.
+  workspaces:
+    - name: source
+      description: Workspace containing the checked-out Orders source code.
+  params:
+    - name: IMAGE
+      type: string
+      description: Image to deploy, as pushed by the build task.
+  steps:
+    - name: deploy
+      image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
+      workingDir: $(workspaces.source.path)
+      env:
+        - name: IMAGE
+          value: $(params.IMAGE)
+      script: |
+        #!/bin/sh
+        set -eu
+
+        # The manifest names the local K3d image, so swap in the pipeline's image
+        sed -E "s|^( *image:).*|\1 ${IMAGE}|" k8s/deployment.yaml | oc apply -f -
+        oc apply -f k8s/service.yaml
+
+        # The tag does not change between builds, so force a new pull
+        oc rollout restart deployment/orders
+        oc rollout status deployment/orders --timeout=180s
+
+        # OpenShift uses a Route for outside access (the Ingress is for K3d)
+        oc get route orders >/dev/null 2>&1 || oc create route edge orders --service=orders
+        URL="https://$(oc get route orders -o jsonpath='{.spec.host}')"
+
+        # Fail the task unless the running service reports that it is healthy
+        attempt=0
+        until curl -sf "${URL}/health" | grep -q '"status":"OK"'; do
+          attempt=$((attempt + 1))
+          if [ "$attempt" -ge 20 ]; then
+            echo "Health check failed at ${URL}/health" >&2
+            exit 1
+          fi
+          sleep 3
+        done
+        echo "Orders is healthy and available at ${URL}"

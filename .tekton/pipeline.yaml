@@ -80,3 +80,15 @@ spec:
       workspaces:
         - name: source
           workspace: pipeline-workspace
+
+    - name: deploy
+      taskRef:
+        name: deploy
+      runAfter:
+        - build
+      params:
+        - name: IMAGE
+          value: image-registry.openshift-image-registry.svc:5000/$(context.pipelineRun.namespace)/orders:latest
+      workspaces:
+        - name: source
+          workspace: pipeline-workspace
