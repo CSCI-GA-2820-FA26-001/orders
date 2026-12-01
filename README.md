@@ -389,37 +389,49 @@ To delete the cluster, run `make cluster-rm`.
 
 ## Tekton CD Pipeline on OpenShift
 
-The [.tekton/](.tekton/) folder holds the CD pipeline. `cd-pipeline` clones the repository, runs lint and the unit tests in parallel, builds the image, deploys it and runs the BDD tests.
+The [.tekton/](.tekton/) folder holds the CD pipeline. `cd-pipeline` clones the repository, runs lint and the unit tests in parallel, builds the image and deploys it. The BDD task is being added to the pipeline separately in #61.
 
-Merging a pull request into `master` starts the pipeline automatically:
+> **Status:** the trigger resources in [.tekton/events/](.tekton/events/) have only been checked locally (the YAML parses and the names match `cd-pipeline`). They have not yet been applied to OpenShift, and the GitHub webhook has not been created, so automatic runs have not been verified end to end.
 
-1. GitHub sends a push event to the webhook URL.
-2. The `cd-listener` EventListener accepts only push events for `refs/heads/master`. Pushes to other branches are ignored.
+Once set up, merging a pull request into `master` starts the pipeline automatically:
+
+1. Merging the pull request pushes to `master`, and GitHub sends a signed push event to the webhook URL.
+2. The `cd-listener` EventListener checks the signature against the webhook secret and accepts only push events for `refs/heads/master`. Other events and other branches are ignored.
 3. The `cd-binding` TriggerBinding reads the repository URL and the pushed commit SHA from the event.
-4. The `cd-template` TriggerTemplate creates a `cd-pipeline-run-*` PipelineRun that builds that commit, using the `pipeline-pvc` workspace.
+4. The `cd-template` TriggerTemplate creates a `cd-pipeline-run-*` PipelineRun for that commit, using the `pipeline-pvc` workspace.
 
 ### One-time setup
 
-Log in to the OpenShift project with `oc login`. PostgreSQL ([k8s/postgres/](k8s/postgres/)) must already be deployed. Then apply the pipeline and the trigger resources:
+Log in to the OpenShift project with `oc login`. PostgreSQL ([k8s/postgres/](k8s/postgres/)) must already be deployed.
 
-```bash
-oc apply -f .tekton/workspace.yaml
-oc apply -f .tekton/tasks.yaml
-oc apply -f .tekton/pipeline.yaml
-oc apply -f .tekton/events/
-```
+1. Create the webhook secret. It is only stored in the cluster and in GitHub, never in this repository. Save the printed value for step 4.
 
-Get the public webhook URL from the Route:
+   ```bash
+   WEBHOOK_SECRET=$(openssl rand -hex 20)
+   oc create secret generic github-webhook-secret --from-literal=secretToken="$WEBHOOK_SECRET"
+   echo "$WEBHOOK_SECRET"
+   ```
 
-```bash
-echo "https://$(oc get route cd-listener -o jsonpath='{.spec.host}')"
-```
+2. Apply the pipeline and the trigger resources:
 
-Then create the webhook in GitHub. This needs Admin rights on the repository.
+   ```bash
+   oc apply -f .tekton/workspace.yaml
+   oc apply -f .tekton/tasks.yaml
+   oc apply -f .tekton/pipeline.yaml
+   oc apply -f .tekton/events/
+   ```
 
-1. Go to **Settings > Webhooks > Add webhook**.
-2. Set **Payload URL** to the URL above and **Content type** to `application/json`.
-3. Select **Just the push event**, keep **Active** checked, and click **Add webhook**.
+3. Get the public webhook URL from the Route:
+
+   ```bash
+   echo "https://$(oc get route cd-listener -o jsonpath='{.spec.host}')"
+   ```
+
+4. Create the webhook in GitHub. This needs Admin rights on the repository.
+   1. Go to **Settings > Webhooks > Add webhook**.
+   2. Set **Payload URL** to the URL from step 3 and **Content type** to `application/json`.
+   3. Set **Secret** to the value from step 1.
+   4. Select **Just the push event**, keep **Active** checked, and click **Add webhook**.
 
 ### Checking a run
 
@@ -430,7 +442,11 @@ tkn pipelinerun list
 tkn pipelinerun logs --last -f
 ```
 
-The **Recent Deliveries** tab of the webhook in GitHub shows each event that was sent and the listener's response.
+The **Recent Deliveries** tab of the webhook in GitHub shows each event that was sent. The listener answers `202 Accepted` even when it ignores an event (such as GitHub's initial `ping`, or a bad signature), so if no PipelineRun appears, check the listener's logs:
+
+```bash
+oc logs deployment/el-cd-listener
+```
 
 ## Project Structure
 

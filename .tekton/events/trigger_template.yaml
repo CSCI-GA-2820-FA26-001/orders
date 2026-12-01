@@ -8,9 +8,6 @@ spec:
   params:
     - name: repository
       description: The git repository URL to clone
-    - name: branch
-      description: The git ref that was pushed (refs/heads/master)
-      default: refs/heads/master
     - name: revision
       description: The commit SHA that was pushed
       default: master

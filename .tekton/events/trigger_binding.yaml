@@ -9,7 +9,5 @@ spec:
   params:
     - name: repository
       value: $(body.repository.clone_url)
-    - name: branch
-      value: $(body.ref)
     - name: revision
       value: $(body.after)
