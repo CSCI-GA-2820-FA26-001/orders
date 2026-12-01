@@ -4,19 +4,23 @@ metadata:
   name: cd-pipeline
 spec:
   description: >-
-    CD pipeline for the orders service. The test task runs after clone
-    and in parallel with lint once that task is added.
+    CD pipeline for the orders service.
+    Clone source code, then run lint and tests in parallel.
+
   params:
     - name: GIT_REPO
       type: string
       description: Git repository URL to clone
+
     - name: GIT_REVISION
       type: string
       description: Git revision to check out (branch, tag, or commit)
       default: master
+
   workspaces:
     - name: pipeline-workspace
       description: Shared volume that holds the cloned source for later tasks
+
   tasks:
     - name: clone
       taskRef:
@@ -38,6 +42,16 @@ spec:
       workspaces:
         - name: output
           workspace: pipeline-workspace
+
+    - name: lint
+      taskRef:
+        name: lint
+      runAfter:
+        - clone
+      workspaces:
+        - name: source
+          workspace: pipeline-workspace
+
     - name: test
       taskRef:
         name: test
