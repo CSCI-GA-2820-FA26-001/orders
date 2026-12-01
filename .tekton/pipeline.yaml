@@ -3,7 +3,9 @@ kind: Pipeline
 metadata:
   name: cd-pipeline
 spec:
-  description: CD pipeline for the orders service. This story adds the clone task only.
+  description: >-
+    CD pipeline for the orders service. The test task runs after clone
+    and in parallel with lint once that task is added.
   params:
     - name: GIT_REPO
       type: string
@@ -35,4 +37,12 @@ spec:
           value: "true"
       workspaces:
         - name: output
+          workspace: pipeline-workspace
+    - name: test
+      taskRef:
+        name: test
+      runAfter:
+        - clone
+      workspaces:
+        - name: source
           workspace: pipeline-workspace
