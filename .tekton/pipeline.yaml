@@ -1,0 +1,38 @@
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: cd-pipeline
+spec:
+  description: CD pipeline for the orders service. This story adds the clone task only.
+  params:
+    - name: GIT_REPO
+      type: string
+      description: Git repository URL to clone
+    - name: GIT_REVISION
+      type: string
+      description: Git revision to check out (branch, tag, or commit)
+      default: master
+  workspaces:
+    - name: pipeline-workspace
+      description: Shared volume that holds the cloned source for later tasks
+  tasks:
+    - name: clone
+      taskRef:
+        resolver: cluster
+        params:
+          - name: kind
+            value: task
+          - name: name
+            value: git-clone
+          - name: namespace
+            value: openshift-pipelines
+      params:
+        - name: URL
+          value: $(params.GIT_REPO)
+        - name: REVISION
+          value: $(params.GIT_REVISION)
+        - name: DELETE_EXISTING
+          value: "true"
+      workspaces:
+        - name: output
+          workspace: pipeline-workspace
