@@ -61,6 +61,26 @@ spec:
         - name: source
           workspace: pipeline-workspace
 
+    - name: build
+      taskRef:
+        resolver: cluster
+        params:
+          - name: kind
+            value: task
+          - name: name
+            value: buildah
+          - name: namespace
+            value: openshift-pipelines
+      runAfter:
+        - lint
+        - test
+      params:
+        - name: IMAGE
+          value: image-registry.openshift-image-registry.svc:5000/$(context.pipelineRun.namespace)/orders:latest
+      workspaces:
+        - name: source
+          workspace: pipeline-workspace
+
     - name: deploy
       taskRef:
         name: deploy
