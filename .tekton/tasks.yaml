@@ -1,0 +1,71 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: test
+  labels:
+    app.kubernetes.io/part-of: orders
+spec:
+  description: >-
+    Run the Orders unit tests the same way as make test.
+    A PostgreSQL sidecar provides the database, and the step fails below 95% coverage.
+  workspaces:
+    - name: source
+      description: Workspace containing the checked-out Orders source code.
+  params:
+    - name: DATABASE_URI
+      type: string
+      description: SQLAlchemy connection string for the test database.
+      default: postgresql+psycopg://postgres:postgres@127.0.0.1:5432/postgres
+  steps:
+    - name: test
+      image: python:3.12-slim
+      workingDir: $(workspaces.source.path)
+      env:
+        - name: DATABASE_URI
+          value: $(params.DATABASE_URI)
+      script: |
+        #!/bin/sh
+        set -eu
+
+        apt-get update
+        apt-get install -y --no-install-recommends make
+        rm -rf /var/lib/apt/lists/*
+
+        python -m pip install --upgrade pip pipenv
+        pipenv install --system --dev
+
+        ready=0
+        attempt=0
+        while [ "$attempt" -lt 30 ]; do
+          if python -c "import socket; socket.create_connection(('127.0.0.1', 5432), 2).close()"; then
+            ready=1
+            break
+          fi
+          attempt=$((attempt + 1))
+          sleep 2
+        done
+        if [ "$ready" -ne 1 ]; then
+          echo "PostgreSQL did not become ready" >&2
+          exit 1
+        fi
+
+        make test
+  sidecars:
+    - name: postgres
+      image: postgres:16
+      env:
+        - name: POSTGRES_USER
+          value: postgres
+        - name: POSTGRES_PASSWORD
+          value: postgres
+        - name: POSTGRES_DB
+          value: postgres
+      ports:
+        - containerPort: 5432
+      readinessProbe:
+        exec:
+          command: ["pg_isready", "-U", "postgres", "-d", "postgres"]
+        initialDelaySeconds: 5
+        periodSeconds: 5
+        timeoutSeconds: 5
+        failureThreshold: 12
