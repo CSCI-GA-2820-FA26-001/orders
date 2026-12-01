@@ -1,0 +1,13 @@
+apiVersion: triggers.tekton.dev/v1beta1
+kind: TriggerBinding
+metadata:
+  name: cd-binding
+  labels:
+    app.kubernetes.io/part-of: orders
+spec:
+  # Values taken from the GitHub push event payload
+  params:
+    - name: repository
+      value: $(body.repository.clone_url)
+    - name: revision
+      value: $(body.after)

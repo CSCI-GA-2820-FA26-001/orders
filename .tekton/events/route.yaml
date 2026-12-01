@@ -1,0 +1,17 @@
+# Exposes the EventListener so the GitHub webhook can reach it.
+# The Tekton Triggers controller creates the el-cd-listener Service.
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: cd-listener
+  labels:
+    app.kubernetes.io/part-of: orders
+spec:
+  to:
+    kind: Service
+    name: el-cd-listener
+  port:
+    targetPort: http-listener
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Allow

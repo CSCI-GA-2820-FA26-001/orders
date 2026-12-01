@@ -1,0 +1,32 @@
+apiVersion: triggers.tekton.dev/v1beta1
+kind: TriggerTemplate
+metadata:
+  name: cd-template
+  labels:
+    app.kubernetes.io/part-of: orders
+spec:
+  params:
+    - name: repository
+      description: The git repository URL to clone
+    - name: revision
+      description: The commit SHA that was pushed
+      default: master
+  resourcetemplates:
+    - apiVersion: tekton.dev/v1
+      kind: PipelineRun
+      metadata:
+        generateName: cd-pipeline-run-
+        labels:
+          app.kubernetes.io/part-of: orders
+      spec:
+        pipelineRef:
+          name: cd-pipeline
+        params:
+          - name: GIT_REPO
+            value: $(tt.params.repository)
+          - name: GIT_REVISION
+            value: $(tt.params.revision)
+        workspaces:
+          - name: pipeline-workspace
+            persistentVolumeClaim:
+              claimName: pipeline-pvc

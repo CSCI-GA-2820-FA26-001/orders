@@ -387,6 +387,67 @@ The Orders service creates its tables on start up.
 
 To delete the cluster, run `make cluster-rm`.
 
+## Tekton CD Pipeline on OpenShift
+
+The [.tekton/](.tekton/) folder holds the CD pipeline. `cd-pipeline` clones the repository, runs lint and the unit tests in parallel, builds the image and deploys it. The BDD task is being added to the pipeline separately in #61.
+
+> **Status:** the trigger resources in [.tekton/events/](.tekton/events/) have only been checked locally (the YAML parses and the names match `cd-pipeline`). They have not yet been applied to OpenShift, and the GitHub webhook has not been created, so automatic runs have not been verified end to end.
+
+Once set up, merging a pull request into `master` starts the pipeline automatically:
+
+1. Merging the pull request pushes to `master`, and GitHub sends a signed push event to the webhook URL.
+2. The `cd-listener` EventListener checks the signature against the webhook secret and accepts only push events for `refs/heads/master`. Other events and other branches are ignored.
+3. The `cd-binding` TriggerBinding reads the repository URL and the pushed commit SHA from the event.
+4. The `cd-template` TriggerTemplate creates a `cd-pipeline-run-*` PipelineRun for that commit, using the `pipeline-pvc` workspace.
+
+### One-time setup
+
+Log in to the OpenShift project with `oc login`. PostgreSQL ([k8s/postgres/](k8s/postgres/)) must already be deployed.
+
+1. Create the webhook secret. It is only stored in the cluster and in GitHub, never in this repository. Save the printed value for step 4.
+
+   ```bash
+   WEBHOOK_SECRET=$(openssl rand -hex 20)
+   oc create secret generic github-webhook-secret --from-literal=secretToken="$WEBHOOK_SECRET"
+   echo "$WEBHOOK_SECRET"
+   ```
+
+2. Apply the pipeline and the trigger resources:
+
+   ```bash
+   oc apply -f .tekton/workspace.yaml
+   oc apply -f .tekton/tasks.yaml
+   oc apply -f .tekton/pipeline.yaml
+   oc apply -f .tekton/events/
+   ```
+
+3. Get the public webhook URL from the Route:
+
+   ```bash
+   echo "https://$(oc get route cd-listener -o jsonpath='{.spec.host}')"
+   ```
+
+4. Create the webhook in GitHub. This needs Admin rights on the repository.
+   1. Go to **Settings > Webhooks > Add webhook**.
+   2. Set **Payload URL** to the URL from step 3 and **Content type** to `application/json`.
+   3. Set **Secret** to the value from step 1.
+   4. Select **Just the push event**, keep **Active** checked, and click **Add webhook**.
+
+### Checking a run
+
+After a pull request is merged, watch the PipelineRun that the webhook started:
+
+```bash
+tkn pipelinerun list
+tkn pipelinerun logs --last -f
+```
+
+The **Recent Deliveries** tab of the webhook in GitHub shows each event that was sent. The listener answers `202 Accepted` even when it ignores an event (such as GitHub's initial `ping`, or a bad signature), so if no PipelineRun appears, check the listener's logs:
+
+```bash
+oc logs deployment/el-cd-listener
+```
+
 ## Project Structure
 
 ```text
@@ -418,6 +479,16 @@ k8s/                       - Kubernetes manifests
 └── postgres/
     ├── statefulset.yaml   - PostgreSQL StatefulSet with persistent storage
     └── service.yaml       - PostgreSQL headless Service
+
+.tekton/                   - Tekton CD pipeline for OpenShift
+├── workspace.yaml         - PersistentVolumeClaim shared by the pipeline tasks
+├── tasks.yaml             - lint, test, build and deploy tasks
+├── pipeline.yaml          - cd-pipeline
+└── events/
+    ├── event_listener.yaml   - EventListener for GitHub pushes to master
+    ├── trigger_binding.yaml  - reads the repository and commit from the event
+    ├── trigger_template.yaml - creates a PipelineRun for the pushed commit
+    └── route.yaml            - Route that exposes the listener for the webhook
 
 .github/
 ├── workflows/ci.yml       - GitHub Actions CI with Codecov

@@ -1,0 +1,35 @@
+apiVersion: triggers.tekton.dev/v1beta1
+kind: EventListener
+metadata:
+  name: cd-listener
+  labels:
+    app.kubernetes.io/part-of: orders
+spec:
+  serviceAccountName: pipeline
+  triggers:
+    - name: github-push-to-master
+      interceptors:
+        # Only accept GitHub push events (merging a PR pushes to master) whose
+        # signature matches the webhook secret. The Secret is created by hand,
+        # never committed: see "Tekton CD Pipeline on OpenShift" in the README.
+        - ref:
+            name: github
+            kind: ClusterInterceptor
+          params:
+            - name: secretRef
+              value:
+                secretName: github-webhook-secret
+                secretKey: secretToken
+            - name: eventTypes
+              value: ["push"]
+        # Ignore pushes to any branch other than master
+        - ref:
+            name: cel
+            kind: ClusterInterceptor
+          params:
+            - name: filter
+              value: body.ref == 'refs/heads/master'
+      bindings:
+        - ref: cd-binding
+      template:
+        ref: cd-template
