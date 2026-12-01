@@ -210,6 +210,9 @@ spec:
     - name: IMAGE
       type: string
       description: Image to deploy, as pushed by the build task.
+  results:
+    - name: url
+      description: Public URL of the deployed Orders service.
   steps:
     - name: deploy
       image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
@@ -244,3 +247,43 @@ spec:
           sleep 3
         done
         echo "Orders is healthy and available at ${URL}"
+        printf '%s' "${URL}" > "$(results.url.path)"
+---
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: bdd
+  labels:
+    app.kubernetes.io/part-of: orders
+spec:
+  description: >-
+    Run the behave scenarios with Selenium and headless Chromium against the
+    deployed Orders service. The task fails if any scenario fails.
+  workspaces:
+    - name: source
+      description: Workspace containing the checked-out Orders source code.
+  params:
+    - name: BASE_URL
+      type: string
+      description: URL of the deployed Orders service.
+  steps:
+    - name: bdd
+      image: python:3.12
+      workingDir: $(workspaces.source.path)
+      env:
+        - name: BASE_URL
+          value: $(params.BASE_URL)
+      script: |
+        #!/bin/sh
+        set -eu
+
+        # features/environment.py expects these exact paths
+        apt-get update
+        apt-get install -y --no-install-recommends chromium chromium-driver
+        rm -rf /var/lib/apt/lists/*
+
+        python -m pip install --upgrade pip pipenv
+        pipenv install --system --dev
+
+        echo "Running behave against ${BASE_URL}"
+        behave

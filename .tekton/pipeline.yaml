@@ -92,3 +92,13 @@ spec:
       workspaces:
         - name: source
           workspace: pipeline-workspace
+
+    - name: bdd
+      taskRef:
+        name: bdd
+      params:
+        - name: BASE_URL
+          value: $(tasks.deploy.results.url)
+      workspaces:
+        - name: source
+          workspace: pipeline-workspace
