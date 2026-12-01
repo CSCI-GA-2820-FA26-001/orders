@@ -231,4 +231,16 @@ spec:
 
         # OpenShift uses a Route for outside access (the Ingress is for K3d)
         oc get route orders >/dev/null 2>&1 || oc create route edge orders --service=orders
-        echo "Orders is available at https://$(oc get route orders -o jsonpath='{.spec.host}')"
+        URL="https://$(oc get route orders -o jsonpath='{.spec.host}')"
+
+        # Fail the task unless the running service reports that it is healthy
+        attempt=0
+        until curl -sf "${URL}/health" | grep -q '"status":"OK"'; do
+          attempt=$((attempt + 1))
+          if [ "$attempt" -ge 20 ]; then
+            echo "Health check failed at ${URL}/health" >&2
+            exit 1
+          fi
+          sleep 3
+        done
+        echo "Orders is healthy and available at ${URL}"
