@@ -387,6 +387,51 @@ The Orders service creates its tables on start up.
 
 To delete the cluster, run `make cluster-rm`.
 
+## Tekton CD Pipeline on OpenShift
+
+The [.tekton/](.tekton/) folder holds the CD pipeline. `cd-pipeline` clones the repository, runs lint and the unit tests in parallel, builds the image, deploys it and runs the BDD tests.
+
+Merging a pull request into `master` starts the pipeline automatically:
+
+1. GitHub sends a push event to the webhook URL.
+2. The `cd-listener` EventListener accepts only push events for `refs/heads/master`. Pushes to other branches are ignored.
+3. The `cd-binding` TriggerBinding reads the repository URL and the pushed commit SHA from the event.
+4. The `cd-template` TriggerTemplate creates a `cd-pipeline-run-*` PipelineRun that builds that commit, using the `pipeline-pvc` workspace.
+
+### One-time setup
+
+Log in to the OpenShift project with `oc login`. PostgreSQL ([k8s/postgres/](k8s/postgres/)) must already be deployed. Then apply the pipeline and the trigger resources:
+
+```bash
+oc apply -f .tekton/workspace.yaml
+oc apply -f .tekton/tasks.yaml
+oc apply -f .tekton/pipeline.yaml
+oc apply -f .tekton/events/
+```
+
+Get the public webhook URL from the Route:
+
+```bash
+echo "https://$(oc get route cd-listener -o jsonpath='{.spec.host}')"
+```
+
+Then create the webhook in GitHub. This needs Admin rights on the repository.
+
+1. Go to **Settings > Webhooks > Add webhook**.
+2. Set **Payload URL** to the URL above and **Content type** to `application/json`.
+3. Select **Just the push event**, keep **Active** checked, and click **Add webhook**.
+
+### Checking a run
+
+After a pull request is merged, watch the PipelineRun that the webhook started:
+
+```bash
+tkn pipelinerun list
+tkn pipelinerun logs --last -f
+```
+
+The **Recent Deliveries** tab of the webhook in GitHub shows each event that was sent and the listener's response.
+
 ## Project Structure
 
 ```text
@@ -418,6 +463,16 @@ k8s/                       - Kubernetes manifests
 └── postgres/
     ├── statefulset.yaml   - PostgreSQL StatefulSet with persistent storage
     └── service.yaml       - PostgreSQL headless Service
+
+.tekton/                   - Tekton CD pipeline for OpenShift
+├── workspace.yaml         - PersistentVolumeClaim shared by the pipeline tasks
+├── tasks.yaml             - lint, test, build and deploy tasks
+├── pipeline.yaml          - cd-pipeline
+└── events/
+    ├── event_listener.yaml   - EventListener for GitHub pushes to master
+    ├── trigger_binding.yaml  - reads the repository and commit from the event
+    ├── trigger_template.yaml - creates a PipelineRun for the pushed commit
+    └── route.yaml            - Route that exposes the listener for the webhook
 
 .github/
 ├── workflows/ci.yml       - GitHub Actions CI with Codecov

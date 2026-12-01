@@ -1,0 +1,29 @@
+apiVersion: triggers.tekton.dev/v1beta1
+kind: EventListener
+metadata:
+  name: cd-listener
+  labels:
+    app.kubernetes.io/part-of: orders
+spec:
+  serviceAccountName: pipeline
+  triggers:
+    - name: github-push-to-master
+      interceptors:
+        # Only accept GitHub push events (merging a PR pushes to master)
+        - ref:
+            name: github
+            kind: ClusterInterceptor
+          params:
+            - name: eventTypes
+              value: ["push"]
+        # Ignore pushes to any branch other than master
+        - ref:
+            name: cel
+            kind: ClusterInterceptor
+          params:
+            - name: filter
+              value: body.ref == 'refs/heads/master'
+      bindings:
+        - ref: cd-binding
+      template:
+        ref: cd-template
