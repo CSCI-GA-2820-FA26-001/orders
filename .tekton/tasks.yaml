@@ -74,3 +74,49 @@ spec:
   volumes:
     - name: varlibcontainers
       emptyDir: {}
+
+---
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: lint
+  labels:
+    app.kubernetes.io/part-of: orders
+
+spec:
+  description: Run Flake8 and Pylint checks on the Orders service source code.
+
+  workspaces:
+    - name: source
+      description: Workspace containing the checked-out Orders source code.
+
+  steps:
+    - name: run-lint
+      image: python:3.12
+      workingDir: $(workspaces.source.path)
+      script: |
+        #!/bin/sh
+        set -eu
+
+        echo "Installing project dependencies..."
+        python -m pip install --upgrade pip pipenv
+        pipenv install --system --dev
+
+        echo "Running Flake8 critical error checks..."
+        flake8 service tests \
+          --count \
+          --select=E9,F63,F7,F82 \
+          --show-source \
+          --statistics
+
+        echo "Running Flake8 style checks..."
+        flake8 service tests \
+          --count \
+          --max-complexity=10 \
+          --max-line-length=127 \
+          --statistics
+
+        echo "Running Pylint..."
+        pylint service tests --max-line-length=127
+
+        echo "All lint checks passed successfully."
