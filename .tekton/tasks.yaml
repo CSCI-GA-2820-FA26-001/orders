@@ -69,3 +69,80 @@ spec:
         periodSeconds: 5
         timeoutSeconds: 5
         failureThreshold: 12
+---
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: build
+  labels:
+    app.kubernetes.io/part-of: orders
+
+spec:
+  description: Build and push the Orders service container image using Buildah.
+
+  params:
+    - name: IMAGE
+      type: string
+      description: Full destination image reference, including registry, name, and tag.
+
+    - name: DOCKERFILE
+      type: string
+      default: ./Dockerfile
+      description: Path to the Dockerfile relative to the source workspace.
+
+    - name: CONTEXT
+      type: string
+      default: .
+      description: Build context directory relative to the source workspace.
+
+    - name: TLSVERIFY
+      type: string
+      default: "true"
+      description: Verify the TLS certificate of the image registry.
+
+    - name: STORAGE_DRIVER
+      type: string
+      default: vfs
+      description: Storage driver used by Buildah.
+
+  workspaces:
+    - name: source
+      description: Workspace containing the checked-out Orders source code.
+
+  steps:
+    - name: build-and-push
+      image: quay.io/buildah/stable:latest
+      workingDir: $(workspaces.source.path)
+
+      securityContext:
+        privileged: true
+
+      volumeMounts:
+        - name: varlibcontainers
+          mountPath: /var/lib/containers
+
+      script: |
+        #!/bin/sh
+        set -eu
+
+        echo "Building image: $(params.IMAGE)"
+
+        buildah --storage-driver="$(params.STORAGE_DRIVER)" bud \
+          --format=docker \
+          --tls-verify="$(params.TLSVERIFY)" \
+          --file="$(params.DOCKERFILE)" \
+          --tag="$(params.IMAGE)" \
+          "$(params.CONTEXT)"
+
+        echo "Pushing image: $(params.IMAGE)"
+
+        buildah --storage-driver="$(params.STORAGE_DRIVER)" push \
+          --tls-verify="$(params.TLSVERIFY)" \
+          "$(params.IMAGE)" \
+          "docker://$(params.IMAGE)"
+
+        echo "Build and push completed successfully."
+
+  volumes:
+    - name: varlibcontainers
+      emptyDir: {}
