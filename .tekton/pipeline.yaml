@@ -3,18 +3,28 @@ kind: Pipeline
 metadata:
   name: cd-pipeline
 spec:
-  description: CD pipeline for the orders service. This story adds the clone task only.
+  description: >-
+    CD pipeline for the orders service.
+    Clone source code, run lint and tests in parallel, then build the image.
+
   params:
     - name: GIT_REPO
       type: string
       description: Git repository URL to clone
+
     - name: GIT_REVISION
       type: string
       description: Git revision to check out (branch, tag, or commit)
       default: master
+
+    - name: IMAGE
+      type: string
+      description: Full destination image reference in the OpenShift registry
+
   workspaces:
     - name: pipeline-workspace
       description: Shared volume that holds the cloned source for later tasks
+
   tasks:
     - name: clone
       taskRef:
@@ -35,4 +45,35 @@ spec:
           value: "true"
       workspaces:
         - name: output
+          workspace: pipeline-workspace
+
+    - name: lint
+      taskRef:
+        name: lint
+      runAfter:
+        - clone
+      workspaces:
+        - name: source
+          workspace: pipeline-workspace
+
+    - name: test
+      taskRef:
+        name: test
+      runAfter:
+        - clone
+      workspaces:
+        - name: source
+          workspace: pipeline-workspace
+
+    - name: build
+      taskRef:
+        name: build
+      runAfter:
+        - lint
+        - test
+      params:
+        - name: IMAGE
+          value: $(params.IMAGE)
+      workspaces:
+        - name: source
           workspace: pipeline-workspace
