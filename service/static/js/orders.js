@@ -343,4 +343,54 @@ document.addEventListener("DOMContentLoaded", () => {
             searchMessage.textContent = "Unable to search orders.";
         }
     });
+
+    const customerFilter = document.getElementById("customer-filter");
+    const queryCustomerButton = document.getElementById("query-customer-btn");
+
+    queryCustomerButton.addEventListener("click", async () => {
+        const customerId = customerFilter.value.trim();
+        searchResultsBody.innerHTML = "";
+
+        if (!customerId) {
+            searchMessage.textContent = "Please enter a Customer ID.";
+            return;
+        }
+
+        try {
+            const response = await fetch(
+                `/api/orders?customer_id=${encodeURIComponent(customerId)}`
+            );
+
+            if (!response.ok) {
+                searchMessage.textContent = "Unable to query orders.";
+                return;
+            }
+
+            const orders = await response.json();
+
+            orders.forEach((order) => {
+                const row = document.createElement("tr");
+
+                [
+                    order.order_id,
+                    order.customer_id,
+                    order.status,
+                    order.order_date,
+                    order.total_amount,
+                ].forEach((value) => {
+                    const cell = document.createElement("td");
+                    cell.textContent = value;
+                    row.appendChild(cell);
+                });
+
+                searchResultsBody.appendChild(row);
+            });
+
+            searchMessage.textContent = orders.length
+                ? `${orders.length} order(s) found.`
+                : "No orders found.";
+        } catch (error) {
+            searchMessage.textContent = "Unable to query orders.";
+        }
+    });
 });

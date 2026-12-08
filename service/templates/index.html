@@ -127,7 +127,20 @@
             </div>
 
             <div id="query-orders-section">
-                <h3>Query Orders by Status</h3>
+                <h3>Query Orders</h3>
+
+                <label for="customer-filter">Customer ID</label>
+
+                <input
+                    type="number"
+                    id="customer-filter"
+                    name="customer-filter"
+                    min="1"
+                    placeholder="Enter customer ID">
+
+                <button id="query-customer-btn" type="button">
+                    Query Customer
+                </button>
 
                 <label for="status-filter">Status</label>
 
