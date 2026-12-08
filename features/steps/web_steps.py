@@ -248,6 +248,15 @@ def click_clear_order(context):
     clear_button.click()
 
 
+@when("I click the Clear Form button")
+def click_clear_form(context):
+    """Click the Clear Form button using Selenium"""
+    clear_button = WebDriverWait(context.browser, 10).until(
+        EC.element_to_be_clickable((By.ID, "clear-form-btn"))
+    )
+    clear_button.click()
+
+
 @when("I retrieve the order again")
 def retrieve_order_again(context):
     """Type the same order id and click Retrieve Order"""
@@ -276,3 +285,44 @@ def verify_customer_id(context, customer_id):
     ), f"Customer id is '{result_customer_id.text}'"
     customer_id_field = context.browser.find_element(By.ID, "customer-id")
     assert customer_id_field.get_attribute("value") == customer_id
+
+
+@then("all order form fields should be empty")
+def verify_order_form_is_empty(context):
+    """Verify that all order information has been cleared"""
+
+    for input_id in ["order-id", "customer-id"]:
+        field = context.browser.find_element(By.ID, input_id)
+        assert field.get_attribute("value") == "", (
+            f"Expected {input_id} to be empty"
+        )
+
+    field_ids = [
+        "result-order-id",
+        "result-customer-id",
+        "result-status",
+        "result-order-date",
+        "result-total-amount",
+    ]
+
+    for field_id in field_ids:
+        field = context.browser.find_element(By.ID, field_id)
+        assert field.get_attribute("textContent").strip() == "", (
+            f"Expected {field_id} to be empty"
+        )
+
+    order_items = context.browser.find_element(By.ID, "order-items")
+    assert order_items.get_attribute("textContent").strip() == ""
+
+
+@then("the previous order should no longer be displayed")
+def verify_previous_order_is_hidden(context):
+    """Verify that the previous order details are hidden"""
+
+    order_details = context.browser.find_element(
+        By.ID, "order-details"
+    )
+
+    assert not order_details.is_displayed(), (
+        "The previous order details are still visible"
+    )
