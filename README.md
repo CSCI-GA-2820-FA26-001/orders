@@ -7,7 +7,7 @@
 
 A RESTful microservice for the eCommerce back end built by the Orders squad of NYU CSCI-GA.2820 DevOps and Agile Methodologies (Fall 2026). An **Order** is a collection of **order items** created from products and quantities.
 
-The service is written in Python with Flask, stores its data in PostgreSQL through SQLAlchemy, and returns JSON for every response, including errors. It is tested with GitHub Actions, packaged as a Docker image, and deployed to Kubernetes.
+The service is written in Python with Flask, stores its data in PostgreSQL through SQLAlchemy, and returns JSON for every API response, including errors. A web page at `/` lets an administrator manage orders. It is tested with GitHub Actions, packaged as a Docker image, and deployed to Kubernetes.
 
 ## Data Model
 
@@ -40,6 +40,22 @@ Orders are validated in the model, not in the routes. `Order.deserialize()` chec
 
 The model also has query methods used by the service: `Order.find_by_order_id()` and `Order.find_by_status()`.
 
+## Administration Page
+
+The root URL, <http://localhost:8080/> when running locally, serves the administration page. It calls the REST API, so an administrator can manage orders without sending requests by hand.
+
+| Action | How to use it on the page |
+|--------|---------------------------|
+| Create | Under **Create an Order**, enter the customer ID, status and one item (product ID, quantity and price), then click **Create Order**. The new order ID is shown |
+| Retrieve | Enter an **Order ID** and click **Retrieve Order** to see the customer ID, status, order date, total amount and items |
+| Update | Enter the order ID, change the **Customer ID** next to it and click **Update** |
+| Delete | Enter the order ID and click **Delete Order** |
+| Cancel | Enter the order ID and click **Cancel Order**. Only a `pending` order can be cancelled |
+| List | Click **List Orders** to see every order |
+| Search by status | Choose a **Status** and click **Search Orders** |
+| Query by customer | Under **Query Orders**, enter a **Customer ID** and click **Query Customer** |
+| Clear | Click **Clear** or **Clear Form** to empty the order form and hide the displayed order |
+
 ## API Endpoints
 
 The REST API is implemented with Flask-RESTX and lives under the `/api` prefix so it stays separate from UI routes. Interactive Swagger docs are available at `/apidocs/`.
@@ -47,7 +63,7 @@ The REST API is implemented with Flask-RESTX and lives under the `/api` prefix s
 | Method | URL | Description | Success |
 |--------|-----|-------------|---------|
 | `GET` | `/health` | Health check for Kubernetes | `200 OK` |
-| `GET` | `/` | Service name, version and the list URL | `200 OK` |
+| `GET` | `/` | The administration page (HTML) | `200 OK` |
 | `POST` | `/api/orders` | Create an order, with or without items | `201 Created` |
 | `GET` | `/api/orders` | List all orders (optional `?customer_id=` and `?status=`) | `200 OK` |
 | `GET` | `/api/orders/{order_id}` | Read an order | `200 OK` |
@@ -73,20 +89,6 @@ GET /health
 ```
 
 Kubernetes can call this endpoint to check that the service is running.
-
-### Root URL
-
-```
-GET /
-```
-
-```json
-{
-  "name": "Orders Service",
-  "version": "1.0",
-  "list_url": "/api/orders"
-}
-```
 
 ### Create an order
 
@@ -231,7 +233,7 @@ DELETE /api/orders/{order_id}/items/{item_id}
 
 ## Errors
 
-Every error is returned as JSON, never as an HTML page:
+Every API error is returned as JSON, never as an HTML page:
 
 ```json
 {
@@ -282,6 +284,8 @@ Inside the dev container:
 make test    # unit tests with a coverage report, fails below 95% coverage
 make lint    # flake8 and pylint
 ```
+
+The behaviour tests in the `features` folder use [Behave](https://behave.readthedocs.io/) and Selenium to drive the administration page of a running service. They need Chromium and ChromeDriver at `/usr/bin/chromium` and `/usr/bin/chromedriver`, which the pipeline's `bdd` task installs. `BASE_URL` selects the service to test and defaults to `http://localhost:8080`.
 
 The tests are in the `tests` folder and cover the happy paths and the sad paths of every endpoint. The minimum test coverage is **95%**. `make test` fails below it, and so does CI.
 
@@ -389,11 +393,9 @@ To delete the cluster, run `make cluster-rm`.
 
 ## Tekton CD Pipeline on OpenShift
 
-The [.tekton/](.tekton/) folder holds the CD pipeline. `cd-pipeline` clones the repository, runs lint and the unit tests in parallel, builds the image and deploys it. The BDD task is being added to the pipeline separately in #61.
+The [.tekton/](.tekton/) folder holds the CD pipeline. `cd-pipeline` clones the repository, runs lint and the unit tests in parallel, builds the image, deploys it and then runs the BDD tests. The `deploy` task checks `/health` on the new Route and passes its URL to the `bdd` task, which runs `behave` against it. A failed scenario fails the pipeline.
 
-> **Status:** the trigger resources in [.tekton/events/](.tekton/events/) have only been checked locally (the YAML parses and the names match `cd-pipeline`). They have not yet been applied to OpenShift, and the GitHub webhook has not been created, so automatic runs have not been verified end to end.
-
-Once set up, merging a pull request into `master` starts the pipeline automatically:
+After the one-time setup below, merging a pull request into `master` starts the pipeline:
 
 1. Merging the pull request pushes to `master`, and GitHub sends a signed push event to the webhook URL.
 2. The `cd-listener` EventListener checks the signature against the webhook secret and accepts only push events for `refs/heads/master`. Other events and other branches are ignored.
@@ -454,7 +456,11 @@ oc logs deployment/el-cd-listener
 service/                   - service python package
 ├── __init__.py            - application factory, database and logging setup
 ├── config.py              - configuration parameters
-├── routes.py              - REST API endpoints
+├── routes.py              - REST API endpoints and the page route
+├── templates/index.html   - administration page
+├── static/                - files used by the page
+│   ├── css/style.css
+│   └── js/orders.js       - calls the REST API from the page
 ├── models/                - database models
 │   ├── __init__.py
 │   ├── persistent_base.py - shared create, update, delete and find methods
@@ -472,17 +478,23 @@ tests/                     - test cases package
 ├── test_models.py         - test suite for the models
 └── test_routes.py         - test suite for the service routes
 
+features/                  - Behave and Selenium tests of the administration page
+├── *.feature              - scenarios
+├── environment.py         - headless Chromium setup
+└── steps/                 - step definitions
+
 k8s/                       - Kubernetes manifests
 ├── deployment.yaml        - Orders Deployment
 ├── service.yaml           - Orders Service
 ├── ingress.yaml           - Ingress to the Orders Service
 └── postgres/
+    ├── secret.yaml        - database credentials
     ├── statefulset.yaml   - PostgreSQL StatefulSet with persistent storage
     └── service.yaml       - PostgreSQL headless Service
 
 .tekton/                   - Tekton CD pipeline for OpenShift
 ├── workspace.yaml         - PersistentVolumeClaim shared by the pipeline tasks
-├── tasks.yaml             - lint, test, build and deploy tasks
+├── tasks.yaml             - lint, test, build, deploy and bdd tasks
 ├── pipeline.yaml          - cd-pipeline
 └── events/
     ├── event_listener.yaml   - EventListener for GitHub pushes to master
