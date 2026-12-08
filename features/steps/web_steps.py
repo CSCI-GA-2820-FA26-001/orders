@@ -368,3 +368,57 @@ def verify_only_customer_in_results(context, customer_id):
         assert (
             cell.text == customer_id
         ), f"Expected customer '{customer_id}', found '{cell.text}'"
+
+
+@given("an order is created and shown through the page")
+def create_and_show_order_for_deletion(context):
+    """Create and retrieve a real order through the administration UI"""
+    visit_home_page(context)
+
+    enter_create_customer_id(context, "501")
+    enter_product_id(context, "1001")
+    enter_quantity(context, "2")
+    enter_price(context, "10.50")
+
+    click_create_order(context)
+    verify_message(context, "Success")
+    verify_new_order_id(context)
+
+    enter_order_id(context, context.order_id)
+
+    retrieve_button = WebDriverWait(context.browser, 10).until(
+        EC.element_to_be_clickable((By.ID, "retrieve-order-btn"))
+    )
+    retrieve_button.click()
+
+    verify_message(context, "Order retrieved successfully.")
+
+    order_details = context.browser.find_element(By.ID, "order-details")
+    assert order_details.is_displayed()
+
+    result_order_id = context.browser.find_element(By.ID, "result-order-id")
+    assert result_order_id.text == context.order_id
+
+
+@when("I retrieve the deleted order")
+def retrieve_deleted_order(context):
+    """Attempt to retrieve the same order after deletion"""
+    enter_order_id(context, context.order_id)
+
+    retrieve_button = WebDriverWait(context.browser, 10).until(
+        EC.element_to_be_clickable((By.ID, "retrieve-order-btn"))
+    )
+    retrieve_button.click()
+
+
+@then("I should see that the deleted order was not found")
+def verify_deleted_order_not_found(context):
+    """Verify that the deleted order can no longer be retrieved"""
+    expected_message = f"Order {context.order_id} was not found."
+
+    verify_message(context, expected_message)
+
+    order_details = context.browser.find_element(By.ID, "order-details")
+    assert not order_details.is_displayed(), (
+        "The deleted order is still displayed"
+    )
