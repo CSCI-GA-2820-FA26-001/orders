@@ -20,6 +20,22 @@ Feature: Orders administration home page
     Then I should see the message "Success"
     And I should see a new Order ID
 
+  Scenario: List all orders
+    When I visit the home page
+    And I enter "10" as the create Customer ID
+    And I enter "1001" as the Product ID
+    And I enter "1" as the Quantity
+    And I enter "5.00" as the Price
+    And I click the Create Order button
+    And I enter "20" as the create Customer ID
+    And I enter "1002" as the Product ID
+    And I enter "1" as the Quantity
+    And I enter "7.00" as the Price
+    And I click the Create Order button
+    And I click the List Orders button
+    Then I should see customer "10" in the search results
+    And I should see customer "20" in the search results
+
   Scenario: Query orders by customer
     When I visit the home page
     And I enter "10" as the create Customer ID
@@ -35,3 +51,4 @@ Feature: Orders administration home page
     And I enter "10" in the Customer ID filter
     And I click the Query Customer button
     Then I should only see customer "10" in the search results
+
