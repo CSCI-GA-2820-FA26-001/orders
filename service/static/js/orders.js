@@ -124,6 +124,7 @@ document.addEventListener("DOMContentLoaded", () => {
             resultsMessage.textContent = "Unable to create the order.";
         }
     });
+    const clearFormButton = document.getElementById("clear-form-btn");
 
     retrieveButton.addEventListener("click", async () => {
         const orderId = orderIdInput.value.trim();
@@ -285,15 +286,6 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
 
-    clearButton.addEventListener("click", () => {
-        orderIdInput.value = "";
-        customerIdInput.value = "";
-        orderItems.innerHTML = "";
-        orderDetails.hidden = true;
-        resultsMessage.textContent =
-            "Enter an Order ID and click Retrieve Order.";
-    });
-
     const statusFilter = document.getElementById("status-filter");
     const searchButton = document.getElementById("search-orders-btn");
     const searchMessage = document.getElementById("search-message");
@@ -382,6 +374,32 @@ document.addEventListener("DOMContentLoaded", () => {
             searchMessage.textContent = "Unable to search orders.";
         }
     });
+
+    function clearOrderForm() {
+        // Clear the form inputs
+        orderIdInput.value = "";
+        customerIdInput.value = "";
+
+        // Clear all displayed order information
+        resultOrderId.textContent = "";
+        resultCustomerId.textContent = "";
+        resultStatus.textContent = "";
+        resultOrderDate.textContent = "";
+        resultTotalAmount.textContent = "";
+
+        // Clear the order items
+        orderItems.innerHTML = "";
+
+        // Hide the previous order
+        orderDetails.hidden = true;
+
+        // Reset the results message
+        resultsMessage.textContent =
+            "Enter an Order ID and click Retrieve Order.";
+    }
+
+    clearButton.addEventListener("click", clearOrderForm);
+    clearFormButton.addEventListener("click", clearOrderForm);
 
     const customerFilter = document.getElementById("customer-filter");
     const queryCustomerButton = document.getElementById("query-customer-btn");
