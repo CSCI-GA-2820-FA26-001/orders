@@ -51,4 +51,3 @@ Feature: Orders administration home page
     And I enter "10" in the Customer ID filter
     And I click the Query Customer button
     Then I should only see customer "10" in the search results
-
