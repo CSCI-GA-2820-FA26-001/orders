@@ -1,6 +1,9 @@
 document.addEventListener("DOMContentLoaded", () => {
     const orderIdInput = document.getElementById("order-id");
+    const customerIdInput = document.getElementById("customer-id");
     const retrieveButton = document.getElementById("retrieve-order-btn");
+    const updateButton = document.getElementById("update-order-btn");
+    const clearButton = document.getElementById("clear-order-btn");
     const deleteButton = document.getElementById("delete-order-btn");
     const createCustomerId = document.getElementById("create-customer-id");
     const createStatus = document.getElementById("create-status");
@@ -18,6 +21,30 @@ document.addEventListener("DOMContentLoaded", () => {
     const resultOrderDate = document.getElementById("result-order-date");
     const resultTotalAmount = document.getElementById("result-total-amount");
     const orderItems = document.getElementById("order-items");
+
+    function showOrder(order) {
+        resultOrderId.textContent = order.order_id;
+        resultCustomerId.textContent = order.customer_id;
+        resultStatus.textContent = order.status;
+        resultOrderDate.textContent = order.order_date;
+        resultTotalAmount.textContent = order.total_amount;
+        customerIdInput.value = order.customer_id;
+
+        orderItems.innerHTML = "";
+
+        order.items.forEach((item) => {
+            const itemElement = document.createElement("p");
+
+            itemElement.textContent =
+                `Product ID: ${item.product_id}, ` +
+                `Quantity: ${item.quantity}, ` +
+                `Price: ${item.price}`;
+
+            orderItems.appendChild(itemElement);
+        });
+
+        orderDetails.hidden = false;
+    }
 
     createButton.addEventListener("click", async () => {
         const customerId = createCustomerId.value.trim();
@@ -124,26 +151,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
             const order = await response.json();
 
-            resultOrderId.textContent = order.order_id;
-            resultCustomerId.textContent = order.customer_id;
-            resultStatus.textContent = order.status;
-            resultOrderDate.textContent = order.order_date;
-            resultTotalAmount.textContent = order.total_amount;
-
-            orderItems.innerHTML = "";
-
-            order.items.forEach((item) => {
-                const itemElement = document.createElement("p");
-
-                itemElement.textContent =
-                    `Product ID: ${item.product_id}, ` +
-                    `Quantity: ${item.quantity}, ` +
-                    `Price: ${item.price}`;
-
-                orderItems.appendChild(itemElement);
-            });
-
-            orderDetails.hidden = false;
+            showOrder(order);
             resultsMessage.textContent = "Order retrieved successfully.";
         } catch (error) {
             orderDetails.hidden = true;
@@ -173,6 +181,7 @@ document.addEventListener("DOMContentLoaded", () => {
             resultsMessage.textContent =
                 `Order ${orderId} deleted successfully.`;
             orderIdInput.value = "";
+            customerIdInput.value = "";
         } catch (error) {
             resultsMessage.textContent = "Unable to delete the order.";
         }
@@ -214,18 +223,76 @@ document.addEventListener("DOMContentLoaded", () => {
 
             const order = await response.json();
 
-            resultOrderId.textContent = order.order_id;
-            resultCustomerId.textContent = order.customer_id;
-            resultStatus.textContent = order.status;
-            resultOrderDate.textContent = order.order_date;
-            resultTotalAmount.textContent = order.total_amount;
-
-            orderDetails.hidden = false;
+            showOrder(order);
             resultsMessage.textContent =
                 `Order ${orderId} cancelled successfully.`;
         } catch (error) {
             resultsMessage.textContent = "Unable to cancel the order.";
         }
+    });
+
+    updateButton.addEventListener("click", async () => {
+        const orderId = orderIdInput.value.trim();
+        const customerId = customerIdInput.value.trim();
+
+        if (!orderId) {
+            resultsMessage.textContent = "Please enter an Order ID.";
+            return;
+        }
+
+        if (!customerId) {
+            resultsMessage.textContent = "Please enter a Customer ID.";
+            return;
+        }
+
+        try {
+            const response = await fetch(`/api/orders/${orderId}`, {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    customer_id: Number(customerId),
+                }),
+            });
+
+            if (!response.ok) {
+                let message = "Unable to update the order.";
+
+                if (response.status === 404) {
+                    message = `Order ${orderId} was not found.`;
+                } else {
+                    try {
+                        const error = await response.json();
+                        if (error.message) {
+                            message = error.message;
+                        }
+                    } catch (parseError) {
+                        // Keep the default message when the body is not JSON
+                    }
+                }
+
+                resultsMessage.textContent = message;
+                return;
+            }
+
+            const order = await response.json();
+
+            showOrder(order);
+            resultsMessage.textContent =
+                `Order ${orderId} updated successfully.`;
+        } catch (error) {
+            resultsMessage.textContent = "Unable to update the order.";
+        }
+    });
+
+    clearButton.addEventListener("click", () => {
+        orderIdInput.value = "";
+        customerIdInput.value = "";
+        orderItems.innerHTML = "";
+        orderDetails.hidden = true;
+        resultsMessage.textContent =
+            "Enter an Order ID and click Retrieve Order.";
     });
 
     const statusFilter = document.getElementById("status-filter");

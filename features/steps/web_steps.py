@@ -105,6 +105,7 @@ def verify_search_result_status(context, order_status):
 def show_order_with_status(context, order_status):
     """Retrieve an Order with the given status through the UI"""
     order = next(order for order in context.orders if order["status"] == order_status)
+    context.current_order = order
     visit_home_page(context)
     enter_order_id(context, str(order["order_id"]))
     context.browser.find_element(By.ID, "retrieve-order-btn").click()
@@ -189,3 +190,61 @@ def verify_new_order_id(context):
 
     assert int(order_id) > 0
     context.order_id = order_id
+
+
+@when('I change the Customer ID to "{customer_id}"')
+def change_customer_id(context, customer_id):
+    """Type a new customer id into the order form"""
+    customer_id_field = WebDriverWait(context.browser, 10).until(
+        EC.presence_of_element_located((By.ID, "customer-id"))
+    )
+    customer_id_field.clear()
+    customer_id_field.send_keys(customer_id)
+
+
+@when("I click the Update button")
+def click_update_order(context):
+    """Click the Update button"""
+    update_button = WebDriverWait(context.browser, 10).until(
+        EC.element_to_be_clickable((By.ID, "update-order-btn"))
+    )
+    update_button.click()
+
+
+@when("I click the Clear button")
+def click_clear_order(context):
+    """Click the Clear button"""
+    clear_button = WebDriverWait(context.browser, 10).until(
+        EC.element_to_be_clickable((By.ID, "clear-order-btn"))
+    )
+    clear_button.click()
+
+
+@when("I retrieve the order again")
+def retrieve_order_again(context):
+    """Type the same order id and click Retrieve Order"""
+    enter_order_id(context, str(context.current_order["order_id"]))
+    retrieve_button = WebDriverWait(context.browser, 10).until(
+        EC.element_to_be_clickable((By.ID, "retrieve-order-btn"))
+    )
+    retrieve_button.click()
+    WebDriverWait(context.browser, 10).until(
+        EC.text_to_be_present_in_element(
+            (By.ID, "results-message"),
+            "Order retrieved successfully.",
+        )
+    )
+
+
+@then('I should see the customer id "{customer_id}"')
+def verify_customer_id(context, customer_id):
+    """Check the customer id shown after the order is retrieved"""
+    WebDriverWait(context.browser, 10).until(
+        EC.text_to_be_present_in_element((By.ID, "result-customer-id"), customer_id)
+    )
+    result_customer_id = context.browser.find_element(By.ID, "result-customer-id")
+    assert result_customer_id.text == customer_id, (
+        f"Customer id is '{result_customer_id.text}'"
+    )
+    customer_id_field = context.browser.find_element(By.ID, "customer-id")
+    assert customer_id_field.get_attribute("value") == customer_id
