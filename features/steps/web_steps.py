@@ -192,6 +192,34 @@ def verify_new_order_id(context):
     context.order_id = order_id
 
 
+@when("I click the List Orders button")
+def click_list_orders(context):
+    button = WebDriverWait(context.browser, 10).until(
+        EC.element_to_be_clickable((By.ID, "list-orders-btn"))
+    )
+    button.click()
+
+
+@then('I should see customer "{customer_id}" in the search results')
+def verify_customer_in_search_results(context, customer_id):
+    WebDriverWait(context.browser, 10).until(
+        lambda browser: any(
+            cell.text == customer_id
+            for cell in browser.find_elements(
+                By.CSS_SELECTOR,
+                "#search-results-body tr td:nth-child(2)",
+            )
+        )
+    )
+
+    customer_cells = context.browser.find_elements(
+        By.CSS_SELECTOR,
+        "#search-results-body tr td:nth-child(2)",
+    )
+
+    assert any(cell.text == customer_id for cell in customer_cells)
+
+
 @when('I change the Customer ID to "{customer_id}"')
 def change_customer_id(context, customer_id):
     """Type a new customer id into the order form"""
@@ -243,8 +271,8 @@ def verify_customer_id(context, customer_id):
         EC.text_to_be_present_in_element((By.ID, "result-customer-id"), customer_id)
     )
     result_customer_id = context.browser.find_element(By.ID, "result-customer-id")
-    assert result_customer_id.text == customer_id, (
-        f"Customer id is '{result_customer_id.text}'"
-    )
+    assert (
+        result_customer_id.text == customer_id
+    ), f"Customer id is '{result_customer_id.text}'"
     customer_id_field = context.browser.find_element(By.ID, "customer-id")
     assert customer_id_field.get_attribute("value") == customer_id

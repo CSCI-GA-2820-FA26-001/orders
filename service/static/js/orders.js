@@ -299,6 +299,46 @@ document.addEventListener("DOMContentLoaded", () => {
     const searchButton = document.getElementById("search-orders-btn");
     const searchMessage = document.getElementById("search-message");
     const searchResultsBody = document.getElementById("search-results-body");
+    const listButton = document.getElementById("list-orders-btn");
+
+    listButton.addEventListener("click", async () => {
+        searchResultsBody.innerHTML = "";
+
+        try {
+            const response = await fetch("/api/orders");
+
+            if (!response.ok) {
+                searchMessage.textContent = "Unable to list orders.";
+                return;
+            }
+
+            const orders = await response.json();
+
+            orders.forEach((order) => {
+                const row = document.createElement("tr");
+
+                [
+                    order.order_id,
+                    order.customer_id,
+                    order.status,
+                    order.order_date,
+                    order.total_amount,
+                ].forEach((value) => {
+                    const cell = document.createElement("td");
+                    cell.textContent = value;
+                    row.appendChild(cell);
+                });
+
+                searchResultsBody.appendChild(row);
+            });
+
+            searchMessage.textContent = orders.length
+                ? `${orders.length} order(s) found.`
+                : "No orders found.";
+        } catch (error) {
+            searchMessage.textContent = "Unable to list orders.";
+        }
+    });
 
     searchButton.addEventListener("click", async () => {
         const selectedStatus = statusFilter.value;
