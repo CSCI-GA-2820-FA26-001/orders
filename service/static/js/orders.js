@@ -2,6 +2,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const orderIdInput = document.getElementById("order-id");
     const retrieveButton = document.getElementById("retrieve-order-btn");
     const deleteButton = document.getElementById("delete-order-btn");
+    const createCustomerId = document.getElementById("create-customer-id");
+    const createStatus = document.getElementById("create-status");
+    const createProductId = document.getElementById("create-product-id");
+    const createQuantity = document.getElementById("create-quantity");
+    const createPrice = document.getElementById("create-price");
+    const createButton = document.getElementById("create-order-btn");
 
     const resultsMessage = document.getElementById("results-message");
     const orderDetails = document.getElementById("order-details");
@@ -13,6 +19,84 @@ document.addEventListener("DOMContentLoaded", () => {
     const resultTotalAmount = document.getElementById("result-total-amount");
     const orderItems = document.getElementById("order-items");
 
+    createButton.addEventListener("click", async () => {
+        const customerId = createCustomerId.value.trim();
+        const productId = createProductId.value.trim();
+        const quantity = createQuantity.value.trim();
+        const price = createPrice.value.trim();
+
+        if (!customerId || !productId || !quantity || !price) {
+            resultsMessage.textContent =
+                "Please enter a customer ID and item details.";
+            return;
+        }
+
+        const payload = {
+            customer_id: Number(customerId),
+            status: createStatus.value,
+            items: [
+                {
+                    product_id: Number(productId),
+                    quantity: Number(quantity),
+                    price: price,
+                },
+            ],
+        };
+
+        try {
+            const response = await fetch("/api/orders", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify(payload),
+            });
+
+            if (!response.ok) {
+                let message = "Unable to create the order.";
+
+                try {
+                    const error = await response.json();
+                    if (error.message) {
+                        message = error.message;
+                    }
+                } catch (parseError) {
+                    // Keep the default message
+                }
+
+                resultsMessage.textContent = message;
+                return;
+            }
+
+            const order = await response.json();
+
+            orderIdInput.value = order.order_id;
+
+            resultOrderId.textContent = order.order_id;
+            resultCustomerId.textContent = order.customer_id;
+            resultStatus.textContent = order.status;
+            resultOrderDate.textContent = order.order_date;
+            resultTotalAmount.textContent = order.total_amount;
+
+            orderItems.innerHTML = "";
+
+            order.items.forEach((item) => {
+                const itemElement = document.createElement("p");
+
+                itemElement.textContent =
+                    `Product ID: ${item.product_id}, ` +
+                    `Quantity: ${item.quantity}, ` +
+                    `Price: ${item.price}`;
+
+                orderItems.appendChild(itemElement);
+            });
+
+            orderDetails.hidden = false;
+            resultsMessage.textContent = "Success";
+        } catch (error) {
+            resultsMessage.textContent = "Unable to create the order.";
+        }
+    });
 
     retrieveButton.addEventListener("click", async () => {
         const orderId = orderIdInput.value.trim();

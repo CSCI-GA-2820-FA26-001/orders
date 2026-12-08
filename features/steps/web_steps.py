@@ -93,7 +93,9 @@ def verify_search_result_count(context, count):
 @then('I should only see orders with status "{order_status}" in the search results')
 def verify_search_result_status(context, order_status):
     """Check that every search result has the given status"""
-    cells = context.browser.find_elements(By.CSS_SELECTOR, "#search-results-body tr td:nth-child(3)")
+    cells = context.browser.find_elements(
+        By.CSS_SELECTOR, "#search-results-body tr td:nth-child(3)"
+    )
     assert cells, "Expected at least one order in the search results"
     for cell in cells:
         assert cell.text == order_status, f"Found order with status '{cell.text}'"
@@ -107,7 +109,9 @@ def show_order_with_status(context, order_status):
     enter_order_id(context, str(order["order_id"]))
     context.browser.find_element(By.ID, "retrieve-order-btn").click()
     WebDriverWait(context.browser, 10).until(
-        EC.text_to_be_present_in_element((By.ID, "results-message"), "Order retrieved successfully.")
+        EC.text_to_be_present_in_element(
+            (By.ID, "results-message"), "Order retrieved successfully."
+        )
     )
     verify_order_status(context, order_status)
 
@@ -137,3 +141,51 @@ def verify_order_status(context, order_status):
     )
     result_status = context.browser.find_element(By.ID, "result-status")
     assert result_status.text == order_status, f"Status is '{result_status.text}'"
+
+
+@when('I enter "{customer_id}" as the create Customer ID')
+def enter_create_customer_id(context, customer_id):
+    field = context.browser.find_element(By.ID, "create-customer-id")
+    field.clear()
+    field.send_keys(customer_id)
+
+
+@when('I enter "{product_id}" as the Product ID')
+def enter_product_id(context, product_id):
+    field = context.browser.find_element(By.ID, "create-product-id")
+    field.clear()
+    field.send_keys(product_id)
+
+
+@when('I enter "{quantity}" as the Quantity')
+def enter_quantity(context, quantity):
+    field = context.browser.find_element(By.ID, "create-quantity")
+    field.clear()
+    field.send_keys(quantity)
+
+
+@when('I enter "{price}" as the Price')
+def enter_price(context, price):
+    field = context.browser.find_element(By.ID, "create-price")
+    field.clear()
+    field.send_keys(price)
+
+
+@when("I click the Create Order button")
+def click_create_order(context):
+    button = WebDriverWait(context.browser, 10).until(
+        EC.element_to_be_clickable((By.ID, "create-order-btn"))
+    )
+    button.click()
+
+
+@then("I should see a new Order ID")
+def verify_new_order_id(context):
+    WebDriverWait(context.browser, 10).until(
+        lambda browser: browser.find_element(By.ID, "result-order-id").text.strip()
+    )
+
+    order_id = context.browser.find_element(By.ID, "result-order-id").text
+
+    assert int(order_id) > 0
+    context.order_id = order_id
