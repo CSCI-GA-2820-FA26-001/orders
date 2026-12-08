@@ -276,3 +276,45 @@ def verify_customer_id(context, customer_id):
     ), f"Customer id is '{result_customer_id.text}'"
     customer_id_field = context.browser.find_element(By.ID, "customer-id")
     assert customer_id_field.get_attribute("value") == customer_id
+
+
+@when('I enter "{customer_id}" in the Customer ID filter')
+def enter_customer_filter(context, customer_id):
+    field = WebDriverWait(context.browser, 10).until(
+        EC.presence_of_element_located((By.ID, "customer-filter"))
+    )
+    field.clear()
+    field.send_keys(customer_id)
+
+
+@when("I click the Query Customer button")
+def click_query_customer(context):
+    button = WebDriverWait(context.browser, 10).until(
+        EC.element_to_be_clickable((By.ID, "query-customer-btn"))
+    )
+    button.click()
+
+
+@then('I should only see customer "{customer_id}" in the search results')
+def verify_only_customer_in_results(context, customer_id):
+    WebDriverWait(context.browser, 10).until(
+        lambda browser: len(
+            browser.find_elements(
+                By.CSS_SELECTOR,
+                "#search-results-body tr",
+            )
+        )
+        > 0
+    )
+
+    customer_cells = context.browser.find_elements(
+        By.CSS_SELECTOR,
+        "#search-results-body tr td:nth-child(2)",
+    )
+
+    assert customer_cells, "Expected at least one order in the search results"
+
+    for cell in customer_cells:
+        assert (
+            cell.text == customer_id
+        ), f"Expected customer '{customer_id}', found '{cell.text}'"
