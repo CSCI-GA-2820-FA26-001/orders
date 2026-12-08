@@ -422,3 +422,44 @@ def verify_deleted_order_not_found(context):
     assert not order_details.is_displayed(), (
         "The deleted order is still displayed"
     )
+
+
+@when("I enter the saved Order ID")
+def enter_saved_order_id(context):
+    """Type the id of the Order created through the page"""
+    enter_order_id(context, context.order_id)
+
+
+@when("I click the Retrieve Order button")
+def click_retrieve_order(context):
+    """Click the Retrieve Order button"""
+    retrieve_button = WebDriverWait(context.browser, 10).until(
+        EC.element_to_be_clickable((By.ID, "retrieve-order-btn"))
+    )
+    retrieve_button.click()
+
+
+@then("I should see the saved Order ID in the order details")
+def verify_saved_order_id(context):
+    """Check that the retrieved Order is the one that was created"""
+    result_order_id = context.browser.find_element(By.ID, "result-order-id")
+    assert result_order_id.text == context.order_id
+
+
+@then('I should see the total amount "{amount}"')
+def verify_total_amount(context, amount):
+    """Check the total amount shown in the Order details"""
+    total = context.browser.find_element(By.ID, "result-total-amount")
+    assert total.text == amount, f"Total amount is '{total.text}'"
+
+
+@then(
+    'I should see an item with product "{product_id}", '
+    'quantity "{quantity}" and price "{price}"'
+)
+def verify_order_item(context, product_id, quantity, price):
+    """Check that the Order details list the item"""
+    expected = f"Product ID: {product_id}, Quantity: {quantity}, Price: {price}"
+    items = context.browser.find_elements(By.CSS_SELECTOR, "#order-items p")
+    shown = [item.text for item in items]
+    assert expected in shown, f"Items shown: {shown}"
