@@ -236,9 +236,10 @@ spec:
         oc get route orders >/dev/null 2>&1 || oc create route edge orders --service=orders
         URL="https://$(oc get route orders -o jsonpath='{.spec.host}')"
 
-        # Fail the task unless the running service reports that it is healthy
+        # The CLI image includes wget and does not include curl.
+        # Edge routes serve the cluster certificate, which this image does not trust.
         attempt=0
-        until curl -sf "${URL}/health" | grep -q '"status":"OK"'; do
+        until wget -q -O - --no-check-certificate "${URL}/health" | grep -q '"status":"OK"'; do
           attempt=$((attempt + 1))
           if [ "$attempt" -ge 20 ]; then
             echo "Health check failed at ${URL}/health" >&2
