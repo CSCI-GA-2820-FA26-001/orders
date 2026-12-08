@@ -189,3 +189,31 @@ def verify_new_order_id(context):
 
     assert int(order_id) > 0
     context.order_id = order_id
+
+
+@when("I click the List Orders button")
+def click_list_orders(context):
+    button = WebDriverWait(context.browser, 10).until(
+        EC.element_to_be_clickable((By.ID, "list-orders-btn"))
+    )
+    button.click()
+
+
+@then('I should see customer "{customer_id}" in the search results')
+def verify_customer_in_search_results(context, customer_id):
+    WebDriverWait(context.browser, 10).until(
+        lambda browser: any(
+            cell.text == customer_id
+            for cell in browser.find_elements(
+                By.CSS_SELECTOR,
+                "#search-results-body tr td:nth-child(2)",
+            )
+        )
+    )
+
+    customer_cells = context.browser.find_elements(
+        By.CSS_SELECTOR,
+        "#search-results-body tr td:nth-child(2)",
+    )
+
+    assert any(cell.text == customer_id for cell in customer_cells)
