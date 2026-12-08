@@ -178,8 +178,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
             orderDetails.hidden = true;
-            resultsMessage.textContent =
-                `Order ${orderId} deleted successfully.`;
+            resultsMessage.textContent = "Order has been Deleted";
             orderIdInput.value = "";
             customerIdInput.value = "";
         } catch (error) {

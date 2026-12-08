@@ -5,10 +5,11 @@ Feature: Orders administration home page
     Then I should see the Orders administration page
   
   Scenario: Delete an existing order
-    When I visit the home page
-    And I enter "1004" as the Order ID
-    And I click the Delete Order button
-    Then I should see the message "Order 1004 deleted successfully."
+    Given an order is created and shown through the page
+    When I click the Delete Order button
+    Then I should see the message "Order has been Deleted"
+    When I retrieve the deleted order
+    Then I should see that the deleted order was not found
 
   Scenario: Create an order
     When I visit the home page
