@@ -437,14 +437,19 @@ Log in to the OpenShift project with `oc login`. PostgreSQL ([k8s/postgres/](k8s
 
 ### Checking a run
 
-After a pull request is merged, watch the PipelineRun that the webhook started:
+Creating the GitHub webhook needs Admin on the repository. If nobody on the team has it yet, ask the instructor on Slack to promote one teammate, then that person creates the webhook.
+
+After a pull request is merged into `master`, confirm the webhook fired:
+
+1. On the webhook page in GitHub, open **Recent Deliveries** and look for a `push` event (the initial `ping` does not start a pipeline).
+2. Watch the PipelineRun that the listener created:
 
 ```bash
 tkn pipelinerun list
 tkn pipelinerun logs --last -f
 ```
 
-The **Recent Deliveries** tab of the webhook in GitHub shows each event that was sent. The listener answers `202 Accepted` even when it ignores an event (such as GitHub's initial `ping`, or a bad signature), so if no PipelineRun appears, check the listener's logs:
+The listener answers `202 Accepted` even when it ignores an event (such as GitHub's initial `ping`, or a bad signature), so if no PipelineRun appears, check the listener's logs:
 
 ```bash
 oc logs deployment/el-cd-listener
